@@ -179,10 +179,10 @@ function calc(ym){
 }
 const seg=t=>`<div class="seg"><button data-a="tab" data-v="list" class="${t==="list"?"on":""}">明細</button><button data-a="tab" data-v="ana" class="${t==="ana"?"on":""}">分析</button></div>`;
 const PAL=["#c6ff3d","#2de2c4","#7ee8fa","#ffd166","#ff8fab","#b79cff"];
-function pie(parts,big,small){const tot=parts.reduce((a,p)=>a+Math.max(0,p.v),0);let cum=0;
+function pie(parts,big,small,l3){const tot=parts.reduce((a,p)=>a+Math.max(0,p.v),0);let cum=0;
  const segs=parts.filter(p=>p.v>0).map(p=>{const pc=p.v/tot*100,o=25-cum;cum+=pc;return`<circle r="15.9155" cx="21" cy="21" fill="none" stroke="${p.c}" stroke-width="5" stroke-dasharray="${pc.toFixed(2)} ${(100-pc).toFixed(2)}" stroke-dashoffset="${o.toFixed(2)}"/>`}).join("");
  const lg=parts.map(p=>`<div class="row"><span style="display:flex;align-items:center;gap:7px;min-width:0"><i style="background:${p.c}"></i><span class="lab" style="white-space:nowrap">${esc(p.l)}${tot>0?" "+Math.round(Math.max(0,p.v)/tot*100)+"%":""}</span></span><b>${nt(p.v)}</b></div>`).join("");
- return`<div class="chart"><div class="dnb"><svg class="dn" viewBox="0 0 42 42" width="116" height="116"><circle r="15.9155" cx="21" cy="21" fill="none" stroke="#1f2627" stroke-width="5"/>${segs}</svg><div class="dnc"><b>${big}</b><span class="lab" style="font-size:11px">${small}</span></div></div><div class="lg">${lg}</div></div>`}
+ return`<div class="chart"><div class="dnb"><svg class="dn" viewBox="0 0 42 42" width="116" height="116"><circle r="15.9155" cx="21" cy="21" fill="none" stroke="#1f2627" stroke-width="5"/>${segs}</svg><div class="dnc"><b>${big}</b><span class="lab" style="font-size:11px">${small}</span>${l3||""}</div></div><div class="lg">${lg}</div></div>`}
 function catParts(list){const g={};list.forEach(t=>{const k=t.cat||"未分類";g[k]=(g[k]||0)+t.amount});const r=Object.entries(g).sort((a,b)=>b[1]-a[1]),top=r.slice(0,5).map(([k,v],i)=>({l:k,v,c:PAL[i]})),rest=r.slice(5).reduce((a,[,v])=>a+v,0);if(rest>0)top.push({l:"其餘",v:rest,c:"#56625f"});return top}
 function dayBars(c){const td=todayStr(),cur=periodOf(td);if(c.mi.days<1||vm>cur)return"";const first=c.mi.first,end=vm===cur?td:c.mi.e;if(end<first)return"";
  const ds=[];for(let d=first;d<=end;d=addD(d,1))ds.push(d);
@@ -192,6 +192,8 @@ function dayBars(c){const td=todayStr(),cur=periodOf(td);if(c.mi.days<1||vm>cur)
  const lb=ds.map((d,i)=>`<span style="flex:1;text-align:center;font-size:9px;color:var(--mu)">${i%5===0?+d.slice(8):""}</span>`).join("");
  return`<div class="card"><div class="lab" style="margin-bottom:10px">每日支出（虛線＝每日預算 ${nt(ST.daily)}，青綠色＝額外支出）</div><div style="position:relative;height:${H}px;display:flex;align-items:flex-end;gap:2px"><div style="position:absolute;left:0;right:0;bottom:${(ST.daily/mx*H).toFixed(1)}px;border-top:1px dashed var(--mu);opacity:.7"></div>${cols}</div><div style="display:flex;gap:2px;margin-top:4px">${lb}</div></div>`}
 const listCharts=c=>c.list.length?dayBars(c)+`<div class="card"><div class="lab" style="margin-bottom:10px">支出分布（依分類）</div>${pie(catParts(c.list),num(c.spent+c.xs),"總支出")}</div>`:"";
+const budCard=c=>{const tb=c.fx.total+c.M,used=Math.max(0,c.fx.paid)+Math.max(0,c.spent),pu=tb>0?Math.round(used/tb*100):0;
+ return`<div class="card"><div class="lab" style="margin-bottom:10px">本月預算總計（固定支出＋變動生活費）</div>${pie([{l:"固定支出",v:c.fx.total,c:"#2de2c4"},{l:"變動生活費",v:c.M,c:"#c6ff3d"}],num(tb),"預算總計",`<span style="font-size:11px;font-weight:700;color:${pu>100?"var(--red)":"var(--teal)"}">已用 ${pu}%</span>`)}</div>`};
 const totCard=c=>{if(c.mi.days<1||vm>periodOf(todayStr()))return"";return`<div class="card"><div class="lab" style="margin-bottom:10px">本月總花費（含額外支出）</div>${pie([{l:"生活費",v:c.spent,c:"#c6ff3d"},{l:"額外支出",v:c.xs,c:"#2de2c4"}],num(c.spent+c.xs),"總花費")}</div>`};
 const V={
 home(){const c=calc(vm),t=c.t,over=c.rem<0;
@@ -203,7 +205,7 @@ home(){const c=calc(vm),t=c.t,over=c.rem<0;
   <div class="card"><div class="lab">明天起每日可花</div>${t.next==null?'<div class="sub" style="font-size:15px;margin-top:8px">今天是本月最後一天，明天會自動進入新月份。</div>':`<div class="mid ${t.next<0?"neg":""}" data-k="next" data-n="${Math.round(fin(t.next))}">${nt(t.next)}</div><div class="sub">剩餘 ${t.D-1} 天平均分配</div>`}</div>`;
  }else h+=`<div class="card"><div class="lab">今天剩餘可花</div><div class="sub" style="font-size:15px;margin-top:8px">${c.mi.days===0?"此月份在日日帳啟用日之前，沒有預算。":vm<periodOf(todayStr())?"這是歷史月份，僅供查看與補登。":"這個月份尚未開始。"}</div></div>`;
  h+=totCard(c);
- h+=`<div class="card"><div class="lab" style="margin-bottom:10px">本月預算總計（固定支出＋變動生活費）</div>${pie([{l:"固定支出",v:c.fx.total,c:"#2de2c4"},{l:"變動生活費",v:c.M,c:"#c6ff3d"}],num(c.fx.total+c.M),"預算總計")}</div>`;
+ h+=budCard(c);
  return h},
 ana(){const y=vm.slice(0,4),L=TX.filter(t=>ar==="m"?periodOf(t.date)===vm:periodOf(t.date).slice(0,4)===y),tot=sum(L);
  const hd=seg("ana")+`<div class="row" style="margin-bottom:8px"><h2 style="margin:0">${ar==="m"?((ST.startDay||1)===1?plab(vm):vm.slice(0,4)+"年 "+plab(vm)):y+"年累計"}</h2><div style="display:flex;gap:6px"><button class="btn s ${ar==="m"?"on":""}" data-a="ar" data-v="m">本月</button><button class="btn s ${ar==="y"?"on":""}" data-a="ar" data-v="y">今年累計</button></div></div>`;
