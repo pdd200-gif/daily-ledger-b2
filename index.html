@@ -112,6 +112,10 @@ nav .t.a span{animation:pop .45s cubic-bezier(.34,1.56,.64,1)}
 @keyframes dnIn{from{stroke-dasharray:0 100}}
 .in .cb{transform-origin:bottom;animation:colUp .6s cubic-bezier(.2,.8,.2,1) both}
 @keyframes colUp{from{transform:scaleY(0)}}
+.dcol{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;height:100%;background:none;border:0;padding:0;cursor:pointer;border-radius:4px}
+.dcol.sel{background:rgba(198,255,61,.16)}
+.dcol:active{background:rgba(198,255,61,.1)}
+.btn:disabled{opacity:.3;cursor:default}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <div id="app"><header>
@@ -153,7 +157,7 @@ function init(){
  if(load(K.v,0)<VER)save(K.v,VER);
  vm=periodOf(todayStr());
 }
-let LAST={},ROLL=false,ar="m",ANIM=true,tab="home",vm="",desc=true;
+let selDay=null,LAST={},ROLL=false,ar="m",ANIM=true,tab="home",vm="",desc=true;
 function dstr(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
 function dd(a,b){return Math.round((new Date(b+"T00:00:00")-new Date(a+"T00:00:00"))/864e5)}
 function addD(s,n){const d=new Date(s+"T00:00:00");d.setDate(d.getDate()+n);return dstr(d)}
@@ -184,13 +188,16 @@ function pie(parts,big,small,l3){const tot=parts.reduce((a,p)=>a+Math.max(0,p.v)
  const lg=parts.map(p=>`<div class="row"><span style="display:flex;align-items:center;gap:7px;min-width:0"><i style="background:${p.c}"></i><span class="lab" style="white-space:nowrap">${esc(p.l)}${tot>0?" "+Math.round(Math.max(0,p.v)/tot*100)+"%":""}</span></span><b>${nt(p.v)}</b></div>`).join("");
  return`<div class="chart"><div class="dnb"><svg class="dn" viewBox="0 0 42 42" width="116" height="116"><circle r="15.9155" cx="21" cy="21" fill="none" stroke="#1f2627" stroke-width="5"/>${segs}</svg><div class="dnc"><b>${big}</b><span class="lab" style="font-size:11px">${small}</span>${l3||""}</div></div><div class="lg">${lg}</div></div>`}
 function catParts(list){const g={};list.forEach(t=>{const k=t.cat||"未分類";g[k]=(g[k]||0)+t.amount});const r=Object.entries(g).sort((a,b)=>b[1]-a[1]),top=r.slice(0,5).map(([k,v],i)=>({l:k,v,c:PAL[i]})),rest=r.slice(5).reduce((a,[,v])=>a+v,0);if(rest>0)top.push({l:"其餘",v:rest,c:"#56625f"});return top}
+const dayLab=d=>d.slice(5).replace("-","/")+" 週"+WD[new Date(d+"T00:00:00").getDay()];
 function dayBars(c){const td=todayStr(),cur=periodOf(td);if(c.mi.days<1||vm>cur)return"";const first=c.mi.first,end=vm===cur?td:c.mi.e;if(end<first)return"";
  const ds=[];for(let d=first;d<=end;d=addD(d,1))ds.push(d);
  const lv={},ex={};TX.forEach(t=>{if(t.date<first||t.date>end||periodOf(t.date)!==vm)return;const o=t.extra?ex:lv;o[t.date]=(o[t.date]||0)+t.amount});
- const H=84,mx=Math.max(ST.daily*1.15,...ds.map(d=>(lv[d]||0)+(ex[d]||0)),1);
- const cols=ds.map((d,i)=>{const l=lv[d]||0,x=ex[d]||0,lh=l>0?Math.max(2,l/mx*H):0,xh=x>0?Math.max(2,x/mx*H):0;return`<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%"><div class="cb" style="animation-delay:${(i*.015).toFixed(2)}s">${xh?`<div style="height:${xh}px;background:var(--teal);border-radius:3px 3px 0 0"></div>`:""}${lh?`<div style="height:${lh}px;background:${l>ST.daily?"var(--red)":"var(--lime)"};border-radius:${xh?"0":"3px 3px 0 0"}"></div>`:""}</div></div>`}).join("");
+ const sel=selDay&&ds.includes(selDay)?selDay:null,H=84,mx=Math.max(ST.daily*1.15,...ds.map(d=>(lv[d]||0)+(ex[d]||0)),1);
+ const cols=ds.map((d,i)=>{const l=lv[d]||0,x=ex[d]||0,lh=l>0?Math.max(2,l/mx*H):0,xh=x>0?Math.max(2,x/mx*H):0;return`<button class="dcol${d===sel?" sel":""}" data-a="day" data-d="${d}" aria-label="${d}"><div class="cb" style="animation-delay:${(i*.015).toFixed(2)}s">${xh?`<div style="height:${xh}px;background:var(--teal);border-radius:3px 3px 0 0"></div>`:""}${lh?`<div style="height:${lh}px;background:${l>ST.daily?"var(--red)":"var(--lime)"};border-radius:${xh?"0":"3px 3px 0 0"}"></div>`:""}</div></button>`}).join("");
  const lb=ds.map((d,i)=>`<span style="flex:1;text-align:center;font-size:9px;color:var(--mu)">${i%5===0?+d.slice(8):""}</span>`).join("");
- return`<div class="card"><div class="lab" style="margin-bottom:10px">每日支出（虛線＝每日預算 ${nt(ST.daily)}，青綠色＝額外支出）</div><div style="position:relative;height:${H}px;display:flex;align-items:flex-end;gap:2px"><div style="position:absolute;left:0;right:0;bottom:${(ST.daily/mx*H).toFixed(1)}px;border-top:1px dashed var(--mu);opacity:.7"></div>${cols}</div><div style="display:flex;gap:2px;margin-top:4px">${lb}</div></div>`}
+ let det="";if(sel){const its=TX.filter(t=>t.date===sel).sort((a,b)=>(b.ts||0)-(a.ts||0)),pv=sel>first?addD(sel,-1):null,nx=sel<end?addD(sel,1):null;
+  det=`<div style="border-top:1px solid var(--bd);margin-top:12px;padding-top:10px"><div class="row" style="margin-bottom:6px"><button class="btn s" data-a="dstep" data-d="${pv||sel}" ${pv?"":"disabled"} style="min-width:44px">‹</button><div style="text-align:center"><b>${dayLab(sel)}</b><div class="lab">共 ${nt(sum(its))}・${its.length} 筆</div></div><button class="btn s" data-a="dstep" data-d="${nx||sel}" ${nx?"":"disabled"} style="min-width:44px">›</button></div>${its.length?its.map(t=>`<div class="item" style="padding:9px 0"><div class="m"><div><span class="chip" style="display:inline">${esc(t.cat||"未分類")}</span>${t.extra?'<span class="chip" style="display:inline;color:var(--lime);border-color:var(--lime)">額外</span>':""}</div><span>${esc(t.note)||"　"}</span></div><div class="amt">${nt(t.amount)}</div></div>`).join(""):'<div class="empty" style="padding:14px 0">這天沒有花費</div>'}</div>`}
+ return`<div class="card"><div class="lab">每日支出（點長條看當天明細）</div><div class="sub" style="margin:2px 0 10px">虛線＝每日預算 ${nt(ST.daily)}・青綠色＝額外支出</div><div style="position:relative;height:${H}px;display:flex;align-items:flex-end;gap:2px"><div style="position:absolute;left:0;right:0;bottom:${(ST.daily/mx*H).toFixed(1)}px;border-top:1px dashed var(--mu);opacity:.7"></div>${cols}</div><div style="display:flex;gap:2px;margin-top:4px">${lb}</div>${det}</div>`}
 const listCharts=c=>c.list.length?dayBars(c)+`<div class="card"><div class="lab" style="margin-bottom:10px">支出分布（依分類）</div>${pie(catParts(c.list),num(c.spent+c.xs),"總支出")}</div>`:"";
 const budCard=c=>{const tb=c.fx.total+c.M,used=Math.max(0,c.fx.paid)+Math.max(0,c.spent),pu=tb>0?Math.round(used/tb*100):0;
  return`<div class="card"><div class="lab" style="margin-bottom:10px">本月預算總計（固定支出＋變動生活費）</div>${pie([{l:"固定支出",v:c.fx.total,c:"#2de2c4"},{l:"變動生活費",v:c.M,c:"#c6ff3d"}],num(tb),"預算總計",`<span style="font-size:11px;font-weight:700;color:${pu>100?"var(--red)":"var(--teal)"}">已用 ${pu}%</span>`)}</div>`};
@@ -263,11 +270,13 @@ function doImport(txt,over){let d;try{d=JSON.parse(txt)}catch(e){return toast("�
 document.addEventListener("click",e=>{
  if(e.target.id==="ov")return close();
  const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,id=b.dataset.id;
- if(a==="prev"){shiftM(-1);ANIM=true;render()}else if(a==="next"){shiftM(1);ANIM=true;render()}
- else if(a==="tab"){tab=b.dataset.v;ANIM=true;render();scrollTo(0,0)}
+ if(a==="prev"){shiftM(-1);selDay=null;ANIM=true;render()}else if(a==="next"){shiftM(1);selDay=null;ANIM=true;render()}
+ else if(a==="tab"){tab=b.dataset.v;selDay=null;ANIM=true;render();scrollTo(0,0)}
  else if(a==="close")close();
  else if(a==="sort"){desc=!desc;render()}
  else if(a==="ar"){ar=b.dataset.v;ANIM=true;render()}
+ else if(a==="day"){selDay=selDay===b.dataset.d?null:b.dataset.d;render()}
+ else if(a==="dstep"){selDay=b.dataset.d;render()}
  else if(a==="add")open(txForm(null,{date:todayStr()}));
  else if(a==="edit")open(txForm(TX.find(t=>t.id===id)));
  else if(a==="stx"){
